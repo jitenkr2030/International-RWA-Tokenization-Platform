@@ -1,0 +1,277 @@
+# Docker Compose Configuration for International RWA Platform
+# Author: MiniMax Agent
+# Date: 2025-11-20
+
+version: '3.8'
+
+services:
+  # Main application service
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      target: production
+    container_name: rwa-platform-app
+    restart: unless-stopped
+    ports:
+      - "8080:8080"
+    environment:
+      - NODE_ENV=production
+      - PORT=8080
+      - TZ=UTC
+    volumes:
+      - ./logs:/var/log/nginx
+      - ./ssl:/etc/nginx/ssl:ro
+    networks:
+      - rwa-network
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8080/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 40s
+    labels:
+      - "traefik.enable=true"
+      - "traefik.http.routers.rwa-app.rule=Host(`localhost`)"
+      - "traefik.http.services.rwa-app.loadbalancer.server.port=8080"
+
+  # Development service (for local development)
+  app-dev:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      target: development
+    container_name: rwa-platform-dev
+    restart: unless-stopped
+    ports:
+      - "8080:8080"
+    environment:
+      - NODE_ENV=development
+      - PORT=8080
+      - TZ=UTC
+    volumes:
+      - .:/app
+      - /app/node_modules
+    networks:
+      - rwa-network
+    profiles:
+      - dev
+
+  # Reverse proxy (Traefik)
+  traefik:
+    image: traefik:v3.0
+    container_name: rwa-traefik
+    restart: unless-stopped
+    command:
+      - "--api.insecure=true"
+      - "--providers.docker=true"
+      - "--providers.docker.exposedbydefault=false"
+      - "--entrypoints.web.address=:80"
+      - "--entrypoints.websecure.address=:443"
+    ports:
+      - "80:80"
+      - "443:443"
+      - "8080:8080"  # Traefik dashboard
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+      - ./ssl:/etc/ssl/certs:ro
+    networks:
+      - rwa-network
+    profiles:
+      - proxy
+
+  # Redis for session storage and caching
+  redis:
+    image: redis:7-alpine
+    container_name: rwa-redis
+    restart: unless-stopped
+    command: redis-server --appendonly yes
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis_data:/data
+    networks:
+      - rwa-network
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+
+  # PostgreSQL for application data
+  postgres:
+    image: postgres:15-alpine
+    container_name: rwa-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: rwa_platform
+      POSTGRES_USER: rwa_user
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-rwa_password_123}
+      TZ: UTC
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./docker/postgres/init.sql:/docker-entrypoint-initdb.d/init.sql
+    networks:
+      - rwa-network
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U rwa_user -d rwa_platform"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+
+  # Monitoring with Prometheus
+  prometheus:
+    image: prom/prometheus:latest
+    container_name: rwa-prometheus
+    restart: unless-stopped
+    command:
+      - '--config.file=/etc/prometheus/prometheus.yml'
+      - '--storage.tsdb.path=/prometheus'
+      - '--web.console.libraries=/etc/prometheus/console_libraries'
+      - '--web.console.templates=/etc/prometheus/consoles'
+      - '--storage.tsdb.retention.time=200h'
+      - '--web.enable-lifecycle'
+    ports:
+      - "9090:9090"
+    volumes:
+      - ./docker/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml
+      - prometheus_data:/prometheus
+    networks:
+      - rwa-network
+    profiles:
+      - monitoring
+
+  # Grafana for visualization
+  grafana:
+    image: grafana/grafana:latest
+    container_name: rwa-grafana
+    restart: unless-stopped
+    environment:
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_PASSWORD:-admin123}
+      GF_USERS_ALLOW_SIGN_UP: false
+      TZ: UTC
+    ports:
+      - "3000:3000"
+    volumes:
+      - grafana_data:/var/lib/grafana
+      - ./docker/grafana/provisioning:/etc/grafana/provisioning
+    networks:
+      - rwa-network
+    profiles:
+      - monitoring
+
+  # Elasticsearch for logging
+  elasticsearch:
+    image: docker.elastic.co/elasticsearch/elasticsearch:8.11.0
+    container_name: rwa-elasticsearch
+    restart: unless-stopped
+    environment:
+      - discovery.type=single-node
+      - "ES_JAVA_OPTS=-Xms512m -Xmx512m"
+      - xpack.security.enabled=false
+      - TZ=UTC
+    ports:
+      - "9200:9200"
+    volumes:
+      - elasticsearch_data:/usr/share/elasticsearch/data
+    networks:
+      - rwa-network
+    profiles:
+      - logging
+
+  # Kibana for log visualization
+  kibana:
+    image: docker.elastic.co/kibana/kibana:8.11.0
+    container_name: rwa-kibana
+    restart: unless-stopped
+    environment:
+      ELASTICSEARCH_HOSTS: http://elasticsearch:9200
+      TZ=UTC
+    ports:
+      - "5601:5601"
+    depends_on:
+      - elasticsearch
+    networks:
+      - rwa-network
+    profiles:
+      - logging
+
+  # Load testing with Apache Bench
+  loadtest:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile.loadtest
+    container_name: rwa-loadtest
+    profiles:
+      - testing
+    networks:
+      - rwa-network
+    depends_on:
+      - app
+
+networks:
+  rwa-network:
+    driver: bridge
+    ipam:
+      config:
+        - subnet: 172.20.0.0/16
+
+volumes:
+  redis_data:
+    driver: local
+  postgres_data:
+    driver: local
+  prometheus_data:
+    driver: local
+  grafana_data:
+    driver: local
+  elasticsearch_data:
+    driver: local
+
+# Environment-specific configurations
+x-environment-defaults: &environment-defaults
+  NODE_ENV: production
+  PORT: 8080
+  TZ: UTC
+
+x-healthcheck-defaults: &healthcheck-defaults
+  interval: 30s
+  timeout: 10s
+  retries: 3
+  start_period: 40s
+
+# Override configurations for different environments
+x-development-overrides:
+  <<: *environment-defaults
+  NODE_ENV: development
+  volumes:
+    - .:/app
+    - /app/node_modules
+
+x-staging-overrides:
+  <<: *environment-defaults
+  environment:
+    NODE_ENV: staging
+    PORT: 8080
+    TZ: UTC
+    MONITORING_ENABLED: true
+
+x-production-overrides:
+  <<: *environment-defaults
+  environment:
+    NODE_ENV: production
+    PORT: 8080
+    TZ: UTC
+    MONITORING_ENABLED: true
+    SECURITY_AUDIT: enabled
+  restart: always
+  deploy:
+    resources:
+      limits:
+        memory: 1G
+        cpus: '1.0'
+      reservations:
+        memory: 512M
+        cpus: '0.5'

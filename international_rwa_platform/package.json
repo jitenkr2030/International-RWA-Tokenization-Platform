@@ -1,0 +1,187 @@
+{
+  "name": "international-rwa-platform",
+  "version": "2.0.0",
+  "description": "International RWA Tokenization Platform - Global asset tokenization for Middle East, Africa, Singapore, and Malaysia",
+  "main": "index.html",
+  "scripts": {
+    "start": "npm run dev",
+    "dev": "live-server --port=8080 --host=0.0.0.0 --entry-file=index.html",
+    "build": "npm run build:clean && npm run build:html && npm run build:css && npm run build:js",
+    "build:clean": "rm -rf dist && mkdir dist",
+    "build:html": "cp *.html dist/",
+    "build:css": "cp -r css dist/",
+    "build:js": "cp -r js dist/",
+    "test": "npm run test:html && npm run test:css && npm run test:js",
+    "test:html": "html-validator --files dist/*.html",
+    "test:css": "css-validator --files dist/css/*.css",
+    "test:js": "node -c dist/js/*.js",
+    "lint": "npm run lint:html && npm run lint:css && npm run lint:js",
+    "lint:html": "html-validator --files *.html --format=json",
+    "lint:css": "stylelint css/*.css --formatter json",
+    "lint:js": "eslint js/*.js --format json",
+    "deploy": "./deploy.sh staging",
+    "deploy:prod": "./deploy.sh production",
+    "deploy:dev": "./deploy.sh development",
+    "docker:build": "docker build -t international-rwa-platform .",
+    "docker:run": "docker run -p 8080:8080 international-rwa-platform",
+    "docker:dev": "docker-compose up -d",
+    "security:audit": "npm audit && npm run security:scan",
+    "security:scan": "npx audit-ci --moderate",
+    "optimize": "npm run build && npm run optimize:images && npm run optimize:assets",
+    "optimize:images": "imagemin img/* -o dist/img",
+    "optimize:assets": "npx terser dist/js/main.js -o dist/js/main.min.js && npx clean-css-cli dist/css/main.css -o dist/css/main.min.css"
+  },
+  "keywords": [
+    "rwa",
+    "tokenization",
+    "blockchain",
+    "gold",
+    "stablecoin",
+    "wallet",
+    "private-blockchain",
+    "vault",
+    "singapore",
+    "uae",
+    "malaysia",
+    "south-africa",
+    "fintech",
+    "international",
+    "compliance",
+    "regulatory"
+  ],
+  "author": {
+    "name": "MiniMax Agent",
+    "email": "contact@rwaplatform.com",
+    "url": "https://rwaplatform.com"
+  },
+  "license": "UNLICENSED",
+  "private": true,
+  "homepage": "https://international-rwa-platform.github.io",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/minimax/international-rwa-platform.git"
+  },
+  "bugs": {
+    "url": "https://github.com/minimax/international-rwa-platform/issues"
+  },
+  "engines": {
+    "node": ">=16.0.0",
+    "npm": ">=8.0.0"
+  },
+  "browserslist": [
+    "> 1%",
+    "last 2 versions",
+    "not dead",
+    "not ie 11"
+  ],
+  "devDependencies": {
+    "live-server": "^1.2.2",
+    "html-validator-cli": "^7.0.1",
+    "css-validator-cli": "^7.0.1",
+    "eslint": "^8.57.0",
+    "stylelint": "^16.1.0",
+    "stylelint-config-standard": "^36.0.0",
+    "audit-ci": "^6.6.1",
+    "clean-css-cli": "^5.6.3",
+    "terser": "^5.26.0",
+    "imagemin-cli": "^7.0.0"
+  },
+  "dependencies": {},
+  "peerDependencies": {},
+  "optionalDependencies": {},
+  "bundledDependencies": [],
+  "os": [
+    "darwin",
+    "linux",
+    "win32"
+  ],
+  "cpu": [
+    "x64",
+    "arm64"
+  ],
+  "config": {
+    "port": 8080,
+    "host": "0.0.0.0"
+  },
+  "directories": {
+    "doc": "./docs",
+    "test": "./tests"
+  },
+  "files": [
+    "index.html",
+    "css/",
+    "js/",
+    "README.md",
+    "LICENSE",
+    ".gitignore"
+  ],
+  "notification": {
+    "webhooks": {
+      "slack": "https://hooks.slack.com/services/YOUR/SLACK/WEBHOOK",
+      "teams": "https://outlook.office.com/webhook/YOUR/TEAMS/WEBHOOK"
+    },
+    "email": {
+      "recipients": [
+        "admin@rwaplatform.com",
+        "devops@rwaplatform.com"
+      ]
+    }
+  },
+  "monitoring": {
+    "uptime": {
+      "url": "https://rwaplatform.com/health",
+      "interval": 60
+    },
+    "performance": {
+      "api": "https://api.rwaplatform.com/metrics",
+      "alerts": true
+    },
+    "security": {
+      "scan": "daily",
+      "alerts": true
+    }
+  },
+  "features": {
+    "real_time_pricing": true,
+    "multi_currency": true,
+    "trading_demo": true,
+    "compliance_tracking": true,
+    "security_features": true,
+    "mobile_responsive": true,
+    "pwa": true,
+    "analytics": true,
+    "seo_optimized": true
+  },
+  "compliance": {
+    "singapore": {
+      "mas": "approved",
+      "cmsl": "pending"
+    },
+    "uae": {
+      "sama": "application_submitted",
+      "dfsa": "in_progress"
+    },
+    "malaysia": {
+      "bnm": "license_pending"
+    },
+    "south_africa": {
+      "fsca": "planning"
+    }
+  },
+  "target_markets": [
+    "singapore",
+    "uae",
+    "malaysia",
+    "south_africa"
+  ],
+  "supported_currencies": [
+    "USD",
+    "AED",
+    "SGD",
+    "MYR",
+    "EUR",
+    "GBP",
+    "JPY",
+    "AUD"
+  ]
+}
